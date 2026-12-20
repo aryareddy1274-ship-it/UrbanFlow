@@ -18,6 +18,51 @@ type RoadData = {
   width: number
 }
 
+
+function getRoadIntersections(roads: RoadData[]): Point[] {
+  const intersections: Point[] = []
+
+  for (let i = 0; i < roads.length; i++) {
+    for (let j = i + 1; j < roads.length; j++) {
+      const a = roads[i]
+      const b = roads[j]
+
+      const x1 = a.start[0]
+      const z1 = a.start[2]
+      const x2 = a.end[0]
+      const z2 = a.end[2]
+
+      const x3 = b.start[0]
+      const z3 = b.start[2]
+      const x4 = b.end[0]
+      const z4 = b.end[2]
+
+      const denominator =
+        (x1 - x2) * (z3 - z4) -
+        (z1 - z2) * (x3 - x4)
+
+      if (Math.abs(denominator) < 0.0001) continue
+
+      const t =
+        ((x1 - x3) * (z3 - z4) -
+          (z1 - z3) * (x3 - x4)) / denominator
+
+      const u =
+        -((x1 - x2) * (z1 - z3) -
+          (z1 - z2) * (x1 - x3)) / denominator
+
+      if (t > 0.001 && t < 0.999 && u > 0.001 && u < 0.999) {
+        const x = x1 + t * (x2 - x1)
+        const z = z1 + t * (z2 - z1)
+
+        intersections.push([x, 0.3, z])
+      }
+    }
+  }
+
+  return intersections
+}
+
 type Tool = 'select' | 'road' | 'junction' | 'vehicle' | 'layers'
 
 
@@ -131,6 +176,16 @@ function Scene({
       {roads.map(road => (
         <RoadMesh key={road.id} road={road} />
       ))}
+      {getRoadIntersections(roads).map((point, index) => (
+        <mesh key={`junction-${index}`} position={point}>
+          <cylinderGeometry args={[1.2, 1.2, 0.25, 24]} />
+          <meshStandardMaterial
+            color="#E5A63B"
+            roughness={0.8}
+            emissive="#5A3510"
+          />
+        </mesh>
+      ))}
 
       {roads.flatMap(road => [road.start, road.end]).map((point, index) => (
         <mesh key={index} position={[point[0], 0.2, point[2]]}>
@@ -192,6 +247,7 @@ function App() {
     setActiveTool(tool)
     setPendingStart(null)
   }
+  const junctionCount = getRoadIntersections(roads).length
 
   return (
     <main className="workspace">
@@ -306,7 +362,7 @@ function App() {
           <h3>SCENE INFORMATION</h3>
           <p className="muted">Objects: {roads.length}</p>
           <p className="muted">Roads: {roads.length}</p>
-          <p className="muted">Junctions: 0</p>
+          <p className="muted">Junctions: {junctionCount}</p>
 
           <h3>ROAD PARAMETERS</h3>
           <p className="muted">Default width: 7 m</p>
